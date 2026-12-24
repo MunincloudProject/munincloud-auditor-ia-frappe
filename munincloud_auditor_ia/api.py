@@ -159,7 +159,9 @@ def crear_factura(job, cfg, forzar=False):
 
 
 def leer_fichero(job):
-    """Los bytes del fichero adjunto, por su ruta (no `get_content`, que puede devolver texto). El usuario debe poder leerlo."""
+    """Los bytes del fichero adjunto, con la API de ficheros de Frappe (`File.get_content`, que además valida la ruta
+    dentro de los ficheros del sitio). Un PDF, JPEG o PNG de verdad vuelve en bytes; si vuelve texto, no lo es y no se
+    envía. El usuario debe poder leerlo."""
     nombre = frappe.db.get_value("File", {"file_url": job.invoice_file}, "name")
     if not nombre:
         frappe.throw(_("Attach the invoice file first."))
@@ -168,8 +170,10 @@ def leer_fichero(job):
     formato = FORMATOS.get(os.path.splitext(fichero.file_name or job.invoice_file)[1].lower())
     if not formato:
         frappe.throw(_("Only PDF, JPEG or PNG documents can be sent."))
-    with open(fichero.get_full_path(), "rb") as fh:
-        return fh.read(), formato
+    contenido = fichero.get_content()
+    if not isinstance(contenido, bytes):
+        frappe.throw(_("The file is not a valid PDF, JPEG or PNG document."))
+    return contenido, formato
 
 
 # ─── métodos ──────────────────────────────────────────────────────────────────

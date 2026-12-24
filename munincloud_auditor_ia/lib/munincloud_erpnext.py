@@ -1,29 +1,12 @@
-#!/usr/bin/env python3
-"""De la respuesta `v1` de la API de auditoría de facturas de MuninCloud a los CSV del Data Import de ERPNext.
+"""De la respuesta `v1` de la API de auditoría de facturas de MuninCloud a las facturas de ERPNext: la lógica.
 
-    python3 munincloud_erpnext.py --mi-nif B00000018 --compania "Mi Empresa" \\
-        --cuenta-acreedores "Acreedores - ME" --cuenta-gasto "Gastos - ME" \\
-        --cuenta-deudores "Deudores - ME" --cuenta-ingreso "Ventas - ME" --centro-coste "Principal - ME" \\
-        --salida salida/ trabajos/
-
-Escribe en --salida (solo los que tengan alguna factura, salvo revisar.csv y omitidos.csv, que van siempre):
-  erpnext_purchase_invoice.csv   las facturas RECIBIDAS, para Data Import > Purchase Invoice > Insert New Records:
-                                 una fila por línea, la cabecera de la factura solo en la primera (en las demás,
-                                 todas las columnas de cabecera vacías: una celda de cabecera en una fila hija PARTE
-                                 la factura en dos)
-  erpnext_sales_invoice.csv      las EMITIDAS, igual, para Sales Invoice
-  revisar.csv                    qué factura se apartó (nivel REVISAR: no está en ningún CSV de ERPNext) o lleva un
-                                 aviso (nivel AVISO: está en su CSV), y por qué
-  omitidos.csv                   lo que no era una factura terminada
-
-Solo genera el fichero: no se conecta a ERPNext ni toca tu sitio. ERPNext® y Frappe® son marcas de Frappe
-Technologies Pvt. Ltd.; este conector no está asociado a Frappe Technologies ni certificado por ella. Detalle de
-columnas, reglas y límites: README.md. Solo biblioteca estándar de Python (3.8 o posterior).
+Copia DERIVADA para la app de Frappe del conector público de MuninCloud (`munincloud_erpnext.py` md5 754f74e1, MIT):
+la misma lógica (`convertir`, `lineas_erpnext`, `motivos_erpnext`, `fila_iva`) sin la entrada y salida por línea de
+órdenes del conector (leer plantillas y cuentas de un fichero, escribir los CSV, `main`), que la app no usa: la app
+lee la factura con la API de ficheros de Frappe y crea el borrador en memoria. ERPNext® y Frappe® son marcas de
+Frappe Technologies Pvt. Ltd.; este conector no está asociado a Frappe Technologies ni certificado por ella.
 """
-import argparse
-import csv
 import os
-import re
 import sys
 from decimal import Decimal
 
@@ -66,55 +49,6 @@ AVISO, REVISAR = "AVISO", "REVISAR"
 
 
 # ─── lo que da el cliente ─────────────────────────────────────────────────────
-
-def leer_plantillas(ruta, que="plantilla"):
-    """{(RECIBIDA|EMITIDA, '21'|'10'|…|'NS'): nombre del Item Tax Template}, del fichero «uso;tipo;plantilla».
-    Con que="cuenta" lee igual el fichero «uso;tipo;cuenta» de --cuentas-iva (ver leer_cuentas_iva).
-
-    `uso` es compra o venta; `tipo`, el porcentaje de IVA (21, 10, 4, 0…) o NS para suplidos y no sujeto; la
-    plantilla, el NOMBRE de la Item Tax Template de TU ERPNext tal cual (lleva la abreviatura de tu compañía, p. ej.
-    «IVA 21% - ME»). Sin este fichero la columna `items.item_tax_template` va vacía.
-    """
-    tabla = {}
-    if not ruta:
-        return tabla
-    primera = True
-    with open(ruta, encoding="utf-8-sig") as fh:
-        for n, linea in enumerate(fh, 1):
-            linea = linea.strip()
-            if not linea or linea.startswith("#"):
-                continue
-            era_primera, primera = primera, False
-            c = [p.strip().strip('"') for p in re.split(r"[;\t]", linea)]
-            if len(c) < 3:
-                raise ValueError(f"{ruta}:{n}: se esperaban tres columnas separadas por ';': uso;tipo;{que}")
-            uso = USOS.get(c[0].lower())
-            if uso is None:
-                if era_primera:
-                    continue                      # una cabecera
-                raise ValueError(f"{ruta}:{n}: el uso «{c[0]}» tiene que ser compra o venta")
-            if c[1].upper() == NO_SUJETO:
-                tipo = NO_SUJETO
-            else:
-                d = v1.decimal(c[1].replace(",", ".").rstrip("%").strip())
-                if d is None:
-                    raise ValueError(f"{ruta}:{n}: el tipo «{c[1]}» no es un porcentaje ni {NO_SUJETO}")
-                tipo = v1.texto_tipo(d)
-            if not c[2]:
-                raise ValueError(f"{ruta}:{n}: falta el nombre de la {que}")
-            tabla[(uso, tipo)] = c[2]
-    return tabla
-
-
-def leer_cuentas_iva(ruta):
-    """{(RECIBIDA|EMITIDA, '21'|'10'|'4'…): cuenta de IVA}, del fichero «uso;tipo;cuenta» de --cuentas-iva.
-
-    La cuenta es el NOMBRE de la Account de TU ERPNext tal cual, con su abreviatura de compañía: en compras la del
-    IVA soportado (p. ej. «4720 - HP IVA Soportado 21% - ME»), en ventas la del repercutido («4770 - HP IVA
-    Repercutido 21% - ME»). Sin cuenta para el uso y el tipo de una factura con IVA, esa factura va a revisar
-    (ERPNEXT_SIN_CUENTA_IVA). Sin el fichero, todas las que llevan IVA.
-    """
-    return leer_plantillas(ruta, "cuenta")
 
 
 def tipo_unico(a):
@@ -271,82 +205,3 @@ def convertir(entradas, mi_nif="", direccion="", params=None, plantillas=None, c
         if avisos:
             revisar.append(fila_rev(AVISO, nombre, avisos))
     return {"ficheros": ficheros, "revisar": revisar, "omitidos": omitidos}
-
-
-# ─── salida ───────────────────────────────────────────────────────────────────
-
-def escribir_erpnext(ruta, direccion, filas):
-    """UTF-8 sin marca, coma, todo entre comillas, '\\n' (Frappe lee utf-8-sig/utf-8 con el dialecto excel)."""
-    cab, lin = COLUMNAS[direccion]
-    with open(ruta, "w", encoding="utf-8", newline="") as fh:
-        w = csv.writer(fh, delimiter=",", quoting=csv.QUOTE_ALL, lineterminator="\n")
-        w.writerow(cab + lin)
-        for f in filas:
-            w.writerow([v1.celda_segura(c) for c in f])
-
-
-def escribir_informe(ruta, cabecera, filas):
-    """revisar.csv y omitidos.csv: el formato común de los conectores (punto y coma, todo entre comillas)."""
-    with open(ruta, "w", encoding="utf-8", newline="") as fh:
-        w = csv.writer(fh, delimiter=";", quoting=csv.QUOTE_ALL, lineterminator="\r\n")
-        w.writerow(cabecera)
-        for f in filas:
-            w.writerow([v1.celda_segura(c) for c in f])
-
-
-def main(argv=None):
-    p = argparse.ArgumentParser(description="Respuesta v1 de MuninCloud -> CSV del Data Import de ERPNext "
-                                            "(Purchase Invoice y Sales Invoice)")
-    p.add_argument("entradas", nargs="+", help="ficheros .json o directorios con las respuestas de la API")
-    p.add_argument("--salida", required=True, help="directorio donde escribir los ficheros")
-    p.add_argument("--mi-nif", default="", help="el NIF de tu empresa: comprueba la dirección que da la API y la decide "
-                                                "si la respuesta no la trae")
-    p.add_argument("--direccion", choices=["RECIBIDA", "EMITIDA"], default="",
-                   help="fuerza la dirección de TODAS las facturas (manda sobre la que da la API)")
-    p.add_argument("--compania", default="", help="la Company de tu ERPNext, tal cual (compras y ventas)")
-    p.add_argument("--cuenta-acreedores", default="", help="cuenta a pagar de las compras (credit_to), p. ej. «Acreedores - ME»")
-    p.add_argument("--cuenta-gasto", default="", help="cuenta de gasto de las líneas de compra (items.expense_account)")
-    p.add_argument("--cuenta-deudores", default="", help="cuenta a cobrar de las ventas (debit_to), p. ej. «Deudores - ME»")
-    p.add_argument("--cuenta-ingreso", default="", help="cuenta de ingreso de las líneas de venta (items.income_account)")
-    p.add_argument("--centro-coste", default="", help="centro de coste de las líneas de venta (items.cost_center)")
-    p.add_argument("--uom", default=UOM_POR_OMISION, help=f"unidad de medida de todas las líneas (por omisión {UOM_POR_OMISION})")
-    p.add_argument("--plantillas", default="", help="fichero «uso;tipo;plantilla» con las Item Tax Template de TU ERPNext "
-                                                    "(opcional: sin él, la columna items.item_tax_template va vacía)")
-    p.add_argument("--cuentas-iva", default="", help="fichero «uso;tipo;cuenta» con las cuentas de IVA de TU ERPNext "
-                                                     "(compra;21;4720 - HP IVA Soportado 21%% - ME …): sin la cuenta de "
-                                                     "una factura con IVA, esa factura va a revisar")
-    p.add_argument("--version", action="version", version=f"%(prog)s {VERSION} (lectura v1 {v1.VERSION_V1})")
-    args = p.parse_args(argv)
-
-    try:
-        plantillas = leer_plantillas(args.plantillas)
-        cuentas = leer_cuentas_iva(args.cuentas_iva)
-    except (OSError, ValueError, IndexError) as e:
-        print(f"error de configuración: {e}", file=sys.stderr)
-        return 2
-    params = {k: (getattr(args, k) or "").strip() for k in ("compania", "cuenta_acreedores", "cuenta_gasto",
-                                                            "cuenta_deudores", "cuenta_ingreso", "centro_coste", "uom")}
-    r = convertir(v1.leer_entradas(args.entradas), args.mi_nif, args.direccion, params, plantillas, cuentas)
-    os.makedirs(args.salida, exist_ok=True)
-    escritos = []
-    for dirn in (v1.RECIBIDA, v1.EMITIDA):
-        nombre = FICHERO[dirn]
-        if r["ficheros"].get(nombre):
-            escribir_erpnext(os.path.join(args.salida, nombre), dirn, r["ficheros"][nombre])
-            escritos.append(nombre)
-    escribir_informe(os.path.join(args.salida, "revisar.csv"),
-                     ["documento", "trabajo", "nivel", "direccion", "numero", "nif_contraparte", "fichero", "motivos"],
-                     r["revisar"])
-    escribir_informe(os.path.join(args.salida, "omitidos.csv"), ["documento", "trabajo", "motivo"], r["omitidos"])
-    n_rev = sum(1 for f in r["revisar"] if f[2] == REVISAR)
-    print(f"ficheros={','.join(escritos) or 'ninguno'} apartadas={n_rev} con_aviso={len(r['revisar']) - n_rev} "
-          f"omitidos={len(r['omitidos'])} salida={args.salida}")
-    for f in r["revisar"]:
-        print(f"  {'apartada' if f[2] == REVISAR else 'aviso   '} {f[0]}: {f[7]}")
-    for f in r["omitidos"]:
-        print(f"  omitido  {f[0]}: {f[2]}")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

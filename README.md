@@ -34,14 +34,9 @@ Privacy policy: <https://munincloud.com/legal/canal/en/privacy> (a copy is shipp
 - Only accounting can "Create draft anyway" on a job that went to review. The app never submits a document and never
   bypasses the user's permissions.
 
-## Requirements and installation
+## Requirements
 
 Frappe Framework and ERPNext **16**.
-
-```bash
-bench get-app munincloud_auditor_ia <this repository URL>
-bench --site <your site> install-app munincloud_auditor_ia
-```
 
 ## Tests
 
@@ -50,15 +45,17 @@ Idempotency-Key, keyless conversion). They run in CI (`.github/workflows/ci.yml`
 `install-app` and `bench run-tests --app munincloud_auditor_ia`) and locally with
 `python -m unittest munincloud_auditor_ia.tests.test_sin_red` from the repository root.
 
-## Frozen code in `munincloud_auditor_ia/lib/`
+## Derived code in `munincloud_auditor_ia/lib/`
 
-Copies of the public MuninCloud ERPNext connector (MIT), not modified. `md5sum -c lib/MD5`:
+Derived from the public MuninCloud ERPNext connector (MIT): the same invoice logic, without the connector's
+command-line file input and output (reading JSON and template files, writing CSV files, `main`), which this app does
+not use. The app reads the invoice through Frappe's File API and creates the draft in memory. `md5sum -c lib/MD5`:
 
-| file | md5 |
-|---|---|
-| `munincloud_v1.py` | `dc9d2ece966f711e96533164f4e989fa` |
-| `munincloud_erpnext.py` | `754f74e1c90fe5c764dbf1561b4ef1e1` |
-| `LICENSE.MIT` | `300d26c2e6cc6d9ff6b69c940fa41e7c` |
+| file | md5 in this app | md5 of the public connector it derives from |
+|---|---|---|
+| `munincloud_v1.py` | `feed0d0ea953372307c21de1f7873982` | `dc9d2ece966f711e96533164f4e989fa` |
+| `munincloud_erpnext.py` | `b7b21442f20275510772b694ec86d87c` | `754f74e1c90fe5c764dbf1561b4ef1e1` |
+| `LICENSE.MIT` | `300d26c2e6cc6d9ff6b69c940fa41e7c` | same |
 
 ## Support
 

@@ -35,13 +35,12 @@ Qué hace y qué no:
   - NO inventa: la cuenta contable, el régimen de IVA y la clave de operación no vienen en `v1` y `analizar` no
     los deduce. Lo que no viene queda vacío, y lo que no cuadra sale con su motivo. Para el conector que los
     necesite hay dos AYUDAS OPCIONALES, que `analizar` no llama: `clave_operacion()` (proveedor extranjero sin IVA
-    español: el país decide UE o no, y el concepto de la línea mayor, bien o servicio) y `leer_maestro()` (el
-    fichero «NIF;cuenta» o «NIF;id» que exporta el programa del cliente), con `ajustar_longitud()`.
+    español: el país decide UE o no, y el concepto de la línea mayor, bien o servicio) y `ajustar_longitud()`.
+    En esta copia para la app de Frappe se quitaron `leer_entradas()` y `leer_maestro()` (leían ficheros: entrada
+    por línea de órdenes del conector público, md5 dc9d2ece, MIT); el resto es igual.
 
 Solo biblioteca estándar de Python (3.8 o posterior).
 """
-import json
-import os
 import re
 import unicodedata
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
@@ -157,31 +156,6 @@ def _clasificar(obj, origen, trabajo=""):
         return {"origen": origen, "trabajo": trabajo, "documento": None,
                 "omitido": f"es una clasificación, no una factura (doc_type {obj.get('doc_type')})"}
     return {"origen": origen, "trabajo": trabajo, "documento": None, "omitido": "no es una respuesta v1 reconocible"}
-
-
-def leer_entradas(rutas):
-    """Ficheros .json o directorios (se leen sus .json en orden). Devuelve la lista de entradas."""
-    ficheros = []
-    for ruta in rutas:
-        if os.path.isdir(ruta):
-            ficheros += [os.path.join(ruta, f) for f in sorted(os.listdir(ruta)) if f.lower().endswith(".json")]
-        else:
-            ficheros.append(ruta)
-    entradas = []
-    for fichero in ficheros:
-        nombre = os.path.basename(fichero)
-        try:
-            with open(fichero, encoding="utf-8") as fh:
-                obj = json.load(fh)
-        except (OSError, ValueError) as e:
-            entradas.append({"origen": nombre, "trabajo": "", "documento": None,
-                             "omitido": f"no se pudo leer: {type(e).__name__}: {e}"})
-            continue
-        if isinstance(obj, list):
-            entradas += [_clasificar(o, f"{nombre}#{i + 1}") for i, o in enumerate(obj)]
-        else:
-            entradas.append(_clasificar(obj, nombre))
-    return entradas
 
 
 # ─── la factura ───────────────────────────────────────────────────────────────
@@ -393,7 +367,7 @@ def clave_duplicada(doc, mi_nif="", forzada=""):
 
 
 def duplicadas(entradas, mi_nif="", forzada=""):
-    """Sobre TODO el lote (la lista de `leer_entradas`): para cada entrada, '' o el `origen` de la primera entrada
+    """Sobre TODO el lote (la lista de entradas): para cada entrada, '' o el `origen` de la primera entrada
     con la misma factura (`clave_duplicada`). La primera sigue su camino; la segunda y siguientes se pasan a
     `analizar(..., duplicada_de=...)` y salen a revisar con POSIBLE_DUPLICADA. Nunca se funden."""
     primera, salida = {}, []
@@ -641,43 +615,6 @@ def ajustar_longitud(cuenta, longitud):
     if not c or len(c) >= longitud:
         return c
     return c + "0" * (longitud - len(c))
-
-
-def leer_maestro(ruta, formato=None, maximo=None, que="identificador", no_valido="", demasiado_largo=""):
-    """AYUDA OPCIONAL. Fichero «NIF;cuenta» o «NIF;id» (también vale ',' o tabulador) -> {nif normalizado: valor}.
-
-    `formato` es la expresión que tiene que cumplir el valor (por defecto, cualquier id sin espacios, porque un
-    maestro de Odoo no es numérico); `maximo`, su longitud máxima (por defecto ninguna: un External ID de Odoo pasa
-    de 20; a3 pide 20). La primera línea se toma por cabecera si su valor no cumple el formato o su NIF no tiene ni
-    un dígito. Las líneas vacías y las que empiezan por '#' no cuentan.
-
-    La primera columna se normaliza SIEMPRE como un NIF (`normalizar_nif`): mayúsculas, sin espacios, puntos, guiones
-    ni nada que no sea letra o cifra, y sin el prefijo ES de un NIF español. No sirve, por tanto, para claves numéricas
-    con decimales: «1.5» y «15» serían la misma clave.
-    """
-    formato = formato or _IDENTIFICADOR
-    valores = {}
-    if not ruta:
-        return valores
-    with open(ruta, encoding="utf-8-sig") as fh:
-        for n, linea in enumerate(fh, 1):
-            linea = linea.strip()
-            if not linea or linea.startswith("#"):
-                continue
-            columnas = [p.strip().strip('"') for p in re.split(r"[;,\t]", linea)]
-            if len(columnas) < 2:
-                raise ValueError(f"{ruta}:{n}: se esperaban dos columnas, NIF y {que}")
-            nif, valor = normalizar_nif(columnas[0]), columnas[1]
-            if not formato.match(valor):
-                if n == 1:
-                    continue        # una cabecera
-                raise ValueError(f"{ruta}:{n}: «{valor}» {no_valido or f'no es un {que} válido'}")
-            if n == 1 and not re.search(r"\d", nif):
-                continue            # una cabecera cuyo valor también pasaría por un id («NIF;id»)
-            if maximo and len(valor) > maximo:
-                raise ValueError(f"{ruta}:{n}: {demasiado_largo or f'el {que} tiene más de {maximo} caracteres'}")
-            valores[nif] = valor
-    return valores
 
 
 # ─── salida ───────────────────────────────────────────────────────────────────

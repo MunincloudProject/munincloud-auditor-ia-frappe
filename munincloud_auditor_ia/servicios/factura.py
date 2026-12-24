@@ -2,9 +2,9 @@
 # Licencia MIT: ver LICENSE de la app.
 """Del `v1` terminado a los valores de `Purchase Invoice` / `Sales Invoice` en BORRADOR, o a «a revisar».
 
-ENVUELVE la lógica congelada de `lib/` (copias del conector público: `munincloud_v1.py` md5 dc9d2ece,
-`munincloud_erpnext.py` md5 754f74e1; MIT, no se tocan): `analizar` (dirección, rectificativa, cuadre, motivos),
-`motivos_erpnext`, `lineas_erpnext` y `fila_iva`, los mismos que dan el CSV del Data Import (vía sin llave).
+ENVUELVE la lógica de `lib/` (derivada del conector público, MIT: `munincloud_v1.py` md5 dc9d2ece y
+`munincloud_erpnext.py` md5 754f74e1, sin su entrada y salida por línea de órdenes; md5 actuales en `lib/MD5`): `analizar` (dirección, rectificativa,
+cuadre, motivos), `motivos_erpnext`, `lineas_erpnext` y `fila_iva`, los mismos que dan el CSV del Data Import (vía sin llave).
 Lo que añade la app frente al conector:
   - `motivos` no vacío → NINGÚN valor de factura y estado `revisar`. Solo `forzar=True` («Create draft anyway»,
     que la capa de Frappe permite solo a contabilidad) da valores con motivos.

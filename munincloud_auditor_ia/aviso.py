@@ -7,6 +7,7 @@ primera vez (DocType «MuninCloud User Notice»). La versión vigente = md5(text
 cualquiera de los dos, se vuelve a pedir el consentimiento del administrador y el aviso de cada usuario."""
 import hashlib
 import os
+from pathlib import Path
 
 RUTA_PRIVACIDAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public", "privacy.html")
 URL_PRIVACIDAD = "/assets/munincloud_auditor_ia/privacy.html"
@@ -26,8 +27,7 @@ TEXTO_AVISO = (
 
 def _bytes_privacidad():
     try:
-        with open(RUTA_PRIVACIDAD, "rb") as f:
-            return f.read()
+        return Path(RUTA_PRIVACIDAD).read_bytes()      # ruta fija dentro de la app: public/privacy.html
     except OSError:
         return b""
 
