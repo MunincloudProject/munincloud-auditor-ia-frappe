@@ -1,0 +1,197 @@
+{
+ "actions": [],
+ "autoname": "field:company",
+ "creation": "2026-10-24 00:00:00.000000",
+ "description": "Per-company settings of the AI Invoice Auditor.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "company_tax_id",
+  "config_uuid",
+  "section_key",
+  "api_key",
+  "section_consent",
+  "notice",
+  "consent",
+  "consent_by",
+  "consent_on",
+  "consent_notice_md5",
+  "section_accounts",
+  "payable_account",
+  "expense_account",
+  "column_accounts",
+  "receivable_account",
+  "income_account",
+  "cost_center",
+  "uom",
+  "section_taxes",
+  "tax_map"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "set_only_once": 1,
+   "unique": 1
+  },
+  {
+   "fetch_from": "company.tax_id",
+   "fieldname": "company_tax_id",
+   "fieldtype": "Data",
+   "label": "Company tax ID",
+   "read_only": 1
+  },
+  {
+   "description": "Generated when the settings are created; part of every Idempotency-Key.",
+   "fieldname": "config_uuid",
+   "fieldtype": "Data",
+   "label": "Configuration ID",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_key",
+   "fieldtype": "Section Break",
+   "label": "API key"
+  },
+  {
+   "description": "The processing key of your pool, from the MuninCloud portal. Only System Managers can read this page.",
+   "fieldname": "api_key",
+   "fieldtype": "Password",
+   "label": "Processing key",
+   "length": 140,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "section_consent",
+   "fieldtype": "Section Break",
+   "label": "Consent"
+  },
+  {
+   "fieldname": "notice",
+   "fieldtype": "HTML",
+   "label": "Notice"
+  },
+  {
+   "default": "0",
+   "fieldname": "consent",
+   "fieldtype": "Check",
+   "label": "I agree, on behalf of this company, to send invoices to MuninCloud as described above"
+  },
+  {
+   "fieldname": "consent_by",
+   "fieldtype": "Link",
+   "label": "Consent given by",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "consent_on",
+   "fieldtype": "Datetime",
+   "label": "Consent given on",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "consent_notice_md5",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Notice version",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_accounts",
+   "fieldtype": "Section Break",
+   "label": "Accounts for draft invoices"
+  },
+  {
+   "fieldname": "payable_account",
+   "fieldtype": "Link",
+   "label": "Payable account (purchases)",
+   "options": "Account"
+  },
+  {
+   "fieldname": "expense_account",
+   "fieldtype": "Link",
+   "label": "Expense account (purchases)",
+   "options": "Account"
+  },
+  {
+   "fieldname": "column_accounts",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "receivable_account",
+   "fieldtype": "Link",
+   "label": "Receivable account (sales)",
+   "options": "Account"
+  },
+  {
+   "fieldname": "income_account",
+   "fieldtype": "Link",
+   "label": "Income account (sales)",
+   "options": "Account"
+  },
+  {
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "label": "Cost center (sales)",
+   "options": "Cost Center"
+  },
+  {
+   "description": "Leave empty for 'Nos'.",
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "Unit of measure",
+   "options": "UOM"
+  },
+  {
+   "fieldname": "section_taxes",
+   "fieldtype": "Section Break",
+   "label": "Tax map"
+  },
+  {
+   "description": "One row per invoice type and VAT rate. Without a row for the rate of an invoice, the invoice goes to review: the app never chooses a tax.",
+   "fieldname": "tax_map",
+   "fieldtype": "Table",
+   "label": "Tax map",
+   "options": "MuninCloud Tax Map"
+  }
+ ],
+ "issingle": 0,
+ "istable": 0,
+ "links": [],
+ "modified": "2026-10-24 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Auditor IA",
+ "name": "MuninCloud Settings",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 0,
+   "export": 0,
+   "print": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 0,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "company",
+ "track_changes": 1
+}

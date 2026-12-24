@@ -1,0 +1,244 @@
+{
+ "actions": [],
+ "autoname": "MCJ-.#####",
+ "creation": "2026-10-24 00:00:00.000000",
+ "description": "One invoice sent to the MuninCloud API.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "invoice_type",
+  "invoice_file",
+  "column_status",
+  "status",
+  "message",
+  "section_result",
+  "invoice_doctype",
+  "invoice",
+  "reasons",
+  "warnings",
+  "forced_by",
+  "forced_on",
+  "section_api",
+  "job_id",
+  "sha256",
+  "unique_key",
+  "sent_by",
+  "sent_on",
+  "next_check",
+  "pool_available",
+  "result"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "default": "Purchase",
+   "fieldname": "invoice_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Invoice type",
+   "options": "Purchase\nSales",
+   "reqd": 1
+  },
+  {
+   "fieldname": "invoice_file",
+   "fieldtype": "Attach",
+   "label": "Invoice file (PDF, JPEG or PNG)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_status",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Queued",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "no_copy": 1,
+   "options": "Queued\nIn progress\nDraft created\nTo review\nRejected\nError",
+   "read_only": 1
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Last message",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_result",
+   "fieldtype": "Section Break",
+   "label": "Result"
+  },
+  {
+   "fieldname": "invoice_doctype",
+   "fieldtype": "Link",
+   "label": "Invoice type created",
+   "no_copy": 1,
+   "options": "DocType",
+   "read_only": 1
+  },
+  {
+   "fieldname": "invoice",
+   "fieldtype": "Dynamic Link",
+   "label": "Draft invoice",
+   "no_copy": 1,
+   "options": "invoice_doctype",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reasons",
+   "fieldtype": "Small Text",
+   "label": "Reasons to review",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "warnings",
+   "fieldtype": "Small Text",
+   "label": "Warnings",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "forced_by",
+   "fieldtype": "Link",
+   "label": "Draft forced by",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "forced_on",
+   "fieldtype": "Datetime",
+   "label": "Draft forced on",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_api",
+   "fieldtype": "Section Break",
+   "label": "API"
+  },
+  {
+   "fieldname": "job_id",
+   "fieldtype": "Data",
+   "label": "Job ID",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "sha256",
+   "fieldtype": "Data",
+   "label": "File SHA-256",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "unique_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Company and file",
+   "no_copy": 1,
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "sent_by",
+   "fieldtype": "Link",
+   "label": "Sent by",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sent_on",
+   "fieldtype": "Datetime",
+   "label": "Sent on",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "next_check",
+   "fieldtype": "Datetime",
+   "label": "Next check",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "pool_available",
+   "fieldtype": "Int",
+   "label": "Pool: processes available",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "result",
+   "fieldtype": "Code",
+   "label": "Audited result (v1)",
+   "no_copy": 1,
+   "options": "JSON",
+   "read_only": 1
+  }
+ ],
+ "issingle": 0,
+ "istable": 0,
+ "links": [],
+ "modified": "2026-10-24 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Auditor IA",
+ "name": "MuninCloud Job",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 0,
+   "export": 0,
+   "print": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 0,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 0,
+   "export": 0,
+   "print": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 0,
+   "write": 1
+  },
+  {
+   "email": 0,
+   "export": 0,
+   "print": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
