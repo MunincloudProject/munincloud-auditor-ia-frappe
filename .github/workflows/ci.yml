@@ -6,11 +6,12 @@ name: CI
 on:
   push:
     branches:
-      - main
+      - version-16
   pull_request:
+  workflow_dispatch:
 
 concurrency:
-  group: main-munincloud_auditor_ia-${{ github.event.number }}
+  group: version-16-munincloud_auditor_ia-${{ github.event.number }}
   cancel-in-progress: true
 
 permissions:
