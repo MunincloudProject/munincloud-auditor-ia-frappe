@@ -179,13 +179,13 @@ def leer_fichero(job):
 # ─── métodos ──────────────────────────────────────────────────────────────────
 
 @frappe.whitelist(methods=["POST"])
-def get_notice(company):
+def get_notice(company: str):
     frappe.only_for(ROLES_ENVIO)
     return {"html": aviso.TEXTO_AVISO, "accepted": aviso_aceptado(company)}
 
 
 @frappe.whitelist(methods=["POST"])
-def accept_notice(company):
+def accept_notice(company: str):
     frappe.only_for(ROLES_ENVIO)
     comprobar_consentimiento(company)
     if not aviso_aceptado(company):
@@ -195,7 +195,7 @@ def accept_notice(company):
 
 
 @frappe.whitelist(methods=["POST"])
-def send_job(name):
+def send_job(name: str):
     """Envía el fichero del trabajo a la API (POST /v1/trabajos): gasta un proceso de la pool."""
     frappe.only_for(ROLES_ENVIO)
     job = frappe.get_doc(JOB, name)
@@ -225,7 +225,7 @@ def send_job(name):
 
 
 @frappe.whitelist(methods=["POST"])
-def test_connection(company):
+def test_connection(company: str):
     """GET /v1/pool con la llave de la compañía: no gasta procesos, pero usa la llave → mismos frenos."""
     frappe.only_for(ROLES_PRUEBA)
     cfg = comprobar_consentimiento(company)
@@ -237,7 +237,7 @@ def test_connection(company):
 
 
 @frappe.whitelist(methods=["POST"])
-def create_draft_anyway(name):
+def create_draft_anyway(name: str):
     """«Create draft anyway»: un trabajo «a revisar» → borrador con los motivos a la vista. No llama a la API."""
     frappe.only_for(ROLES_ENVIO)
     job = frappe.get_doc(JOB, name)
@@ -249,7 +249,7 @@ def create_draft_anyway(name):
 
 
 @frappe.whitelist(methods=["POST"])
-def import_file_from_v1(company, invoice_type, v1_json):
+def import_file_from_v1(company: str, invoice_type: str, v1_json: str):
     """MODO SIN LLAVE: de un v1 ya descargado al fichero de Data Import del conector. No envía nada."""
     frappe.only_for(ROLES_ENVIO)
     if not company or not frappe.db.exists(SETTINGS, company):

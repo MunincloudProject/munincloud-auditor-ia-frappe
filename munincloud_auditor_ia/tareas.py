@@ -35,15 +35,18 @@ def consultar_en_cola(name):
     if job.status != "In progress" or not job.sent_by:
         return
     anterior = frappe.session.user
+    # set_user, revisado: el trabajo periódico corre como Administrator y aquí pasa a ser QUIEN ENVIÓ el documento,
+    # para crear la factura con SUS roles y permisos (sin ignore_permissions); consultar_uno vuelve a exigir
+    # only_for(ROLES_ENVIO) y el consentimiento de la compañía, y el usuario anterior se restaura siempre (finally).
     try:
-        frappe.set_user(job.sent_by)
+        frappe.set_user(job.sent_by)  # nosemgrep: frappe-setuser — act as the sender, with their own permissions
         consultar_uno(job)
     except frappe.PermissionError:
-        frappe.set_user(anterior)
+        frappe.set_user(anterior)  # nosemgrep: frappe-setuser — restore the previous user before writing the error
         frappe.db.set_value(api.JOB, name, {"status": "Error", "message": _(
             "The user who sent this job can no longer send invoices, or the company consent was withdrawn.")})
     finally:
-        frappe.set_user(anterior)
+        frappe.set_user(anterior)  # nosemgrep: frappe-setuser — always restore the previous user
 
 
 def consultar_uno(job):
