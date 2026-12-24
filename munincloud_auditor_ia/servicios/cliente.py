@@ -40,6 +40,18 @@ _POR_STATUS = {
     503: ("no_disponible", "The API is not available right now (503). It will be retried later."),
 }
 
+# La llave de ADMINISTRAR la pool (la que da la recogida) ve la pool pero no sube facturas: la API responde 401
+# LLAVE_SIN_PERMISO. Se dice tal cual, con lo que hay que hacer, en vez del 401 genérico.
+SIN_PERMISO = "LLAVE_SIN_PERMISO"
+TEXTO_ADMINISTRAR = ("This is the pool's admin key: it can see the pool but cannot send invoices (401). "
+                     "Use it to create a processing key for this company (one per company, with its NIF and name) "
+                     "and paste that processing key here. Guide: "
+                     "https://munincloud.com/en/desarrolladores/guias/una-llave-por-empresa")
+# Sonda de «Test connection»: un id que no casa con el patrón de trabajo. La API comprueba el permiso de procesar ANTES
+# del id: con una llave de procesar responde 410 sin buscar nada; con la de administrar, 401 LLAVE_SIN_PERMISO.
+# No gasta procesos ni devuelve datos (medido en vivo el 24-12-2026 con las dos llaves).
+_SONDA_PROCESAR = "/v1/trabajos/comprobar-llave"
+
 
 def _entero(valor, defecto=None, tope=3600):
     try:
@@ -66,6 +78,8 @@ def _error_http(resp):
     estado, texto = _POR_STATUS.get(status, ("error_servidor" if status >= 500 else "peticion_rechazada",
                                              f"The API answered with an unexpected status ({status})."))
     codigo = _codigo_seguro(resp)
+    if status == 401 and codigo == SIN_PERMISO:
+        estado, texto = "llave_administrar", TEXTO_ADMINISTRAR
     if codigo and estado in ("documento_rechazado", "peticion_rechazada", "error_servidor"):
         texto = f"{texto} Code: {codigo}."
     return ErrorMunin(estado, texto, status=status, codigo=codigo, retry_after=_entero(resp.headers.get("Retry-After")))
@@ -141,8 +155,20 @@ class ClienteMunin:
         return {"estado": estado, "cuerpo": cuerpo, "retry_after": _entero(resp.headers.get("Retry-After"), defecto=5),
                 **self._pool(resp)}
 
+    def comprobar_llave_de_procesar(self):
+        """GET a la sonda: 410 = llave de procesar (bien); 401 LLAVE_SIN_PERMISO = la de administrar (ErrorMunin
+        `llave_administrar`); otro error, el suyo. Un 2xx aquí no lo prevé el contrato: respuesta no válida."""
+        try:
+            self._pedir("GET", _SONDA_PROCESAR)
+        except ErrorMunin as e:
+            if e.status == 410:
+                return
+            raise
+        raise ErrorMunin("respuesta_no_valida", "The API answer to the key check has an unexpected shape.")
+
     def pool(self):
-        """GET /v1/pool: lo que enseña «Test connection»."""
+        """GET /v1/pool y la sonda del tipo de llave: lo que enseña «Test connection»."""
         resp, cuerpo = self._pedir("GET", "/v1/pool")
+        self.comprobar_llave_de_procesar()
         return {"estado": str(cuerpo.get("estado") or "")[:40],
                 "disponibles": _entero(cuerpo.get("disponibles"), tope=10 ** 9), **self._pool(resp)}

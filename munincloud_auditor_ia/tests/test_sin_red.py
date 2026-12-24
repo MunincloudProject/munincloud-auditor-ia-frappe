@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Licencia MIT: ver LICENSE de la app.
-"""Tests that need no network, no site data and no key: the URL check, the key format, the Idempotency-Key and the
-keyless conversion. They run under `bench run-tests --app munincloud_auditor_ia` and also with plain
+"""Tests that need no network, no site data and no key: the URL check, the key format, the key type check (admin key vs processing key),
+the Idempotency-Key and the keyless conversion. They run under `bench run-tests --app munincloud_auditor_ia` and also with plain
 `python -m unittest` from the repository root (without Frappe installed)."""
 import os
 import secrets
@@ -17,7 +17,7 @@ except ImportError:                                   # outside a bench: the cor
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from munincloud_auditor_ia.importacion import fichero_importacion  # noqa: E402
-from munincloud_auditor_ia.servicios import ErrorMunin, normalizar_llave, validar_url  # noqa: E402
+from munincloud_auditor_ia.servicios import ClienteMunin, ErrorMunin, normalizar_llave, validar_url  # noqa: E402
 from munincloud_auditor_ia.servicios.clave import LONGITUD, clave_idempotencia  # noqa: E402
 from munincloud_auditor_ia.servicios.llave import PREFIJO  # noqa: E402
 
@@ -64,6 +64,49 @@ class TestKey(_Base):
         with self.assertRaises(ErrorMunin) as ctx:
             normalizar_llave("   ")
         self.assertEqual(ctx.exception.estado, "sin_llave")
+
+
+class _Resp:
+    def __init__(self, status, body):
+        self.status_code, self._body, self.headers = status, body, {}
+
+    def json(self):
+        return self._body
+
+
+class _Session:
+    """Fake requests.Session: the answers the API gives, measured live (no network)."""
+    def __init__(self, probe_status, probe_code):
+        self.probe = _Resp(probe_status, {"error": {"codigo": probe_code, "mensaje": "-"}})
+        self.seen = []
+
+    def request(self, method, url, **kw):
+        self.seen.append((method, url.split("api.munincloud.com", 1)[1]))
+        if url.endswith("/v1/pool"):
+            return _Resp(200, {"estado": "activa", "disponibles": 25})
+        return self.probe
+
+
+class TestKeyType(_Base):
+    """The pool's admin key sees the pool but cannot send invoices: "Test connection" must not pass with it."""
+    def test_admin_key_does_not_pass(self):
+        key = _llave_inventada()
+        with self.assertRaises(ErrorMunin) as cm:
+            ClienteMunin(key, sesion=_Session(401, "LLAVE_SIN_PERMISO")).pool()
+        self.assertEqual(cm.exception.estado, "llave_administrar")
+        self.assertIn("processing key", cm.exception.texto)
+        self.assertNotIn(key, cm.exception.texto)
+
+    def test_processing_key_passes_with_get_only(self):
+        session = _Session(410, "NO_ENCONTRADO")
+        r = ClienteMunin(_llave_inventada(), sesion=session).pool()
+        self.assertEqual((r["estado"], r["disponibles"]), ("activa", 25))
+        self.assertEqual([m for m, _ in session.seen], ["GET", "GET"])
+
+    def test_probe_outage_does_not_pass(self):
+        with self.assertRaises(ErrorMunin) as cm:
+            ClienteMunin(_llave_inventada(), sesion=_Session(503, "ERROR_INTERNO")).pool()
+        self.assertEqual(cm.exception.estado, "no_disponible")
 
 
 class TestIdempotencyKey(_Base):
